@@ -1,0 +1,44 @@
+{
+  "identifier" : "A1B2C3D4-E5F6-4789-ABCD-0123456789EF",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "100",
+      "familyShareable" : false,
+      "internalID" : "10000001",
+      "localizations" : [
+        {
+          "description" : "1日3回までの計測制限を解除し、無制限に計測できます。",
+          "displayName" : "無制限計測プラン（買い切り）",
+          "locale" : "ja"
+        },
+        {
+          "description" : "Unlock unlimited daily sprint timing with a one-time purchase.",
+          "displayName" : "Unlimited Sprints (One-Time)",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.pocketsprint.app.unlimited",
+      "referenceName" : "Unlimited Sprints",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_billingGracePeriodEnabled" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "ja",
+    "_storefront" : "JPN",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
