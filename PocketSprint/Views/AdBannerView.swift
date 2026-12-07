@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 #if canImport(GoogleMobileAds)
 import GoogleMobileAds
@@ -14,7 +15,8 @@ struct AdBannerView: View {
             VStack(spacing: 4) {
                 #if canImport(GoogleMobileAds)
                 AdMobBannerRepresentable(adUnitID: AdConfig.currentBannerUnitID)
-                    .frame(height: 50)
+                    .frame(width: AdSizeBanner.size.width, height: AdSizeBanner.size.height)
+                    .frame(maxWidth: .infinity)
                 #else
                 // GoogleMobileAds SDK 未導入時のテストバナー表示
                 HStack(spacing: 10) {
@@ -59,17 +61,67 @@ struct AdBannerView: View {
 private struct AdMobBannerRepresentable: UIViewRepresentable {
     let adUnitID: String
 
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeUIView(context: Context) -> BannerView {
         let banner = BannerView(adSize: AdSizeBanner)
+        banner.frame = CGRect(origin: .zero, size: AdSizeBanner.size)
         banner.adUnitID = adUnitID
-        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-           let rootVC = windowScene.windows.first?.rootViewController {
+        banner.delegate = context.coordinator
+
+        if let rootVC = activeRootViewController() {
             banner.rootViewController = rootVC
+            context.coordinator.loadInitialIfNeeded(banner)
         }
-        banner.load(Request())
         return banner
     }
 
-    func updateUIView(_ uiView: BannerView, context: Context) {}
+    func updateUIView(_ uiView: BannerView, context: Context) {
+        if uiView.rootViewController == nil, let rootVC = activeRootViewController() {
+            uiView.rootViewController = rootVC
+            context.coordinator.loadInitialIfNeeded(uiView)
+        }
+    }
+
+    private func activeRootViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard let windowScene = activeScene else { return nil }
+        return windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+            ?? windowScene.windows.first?.rootViewController
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, BannerViewDelegate {
+        private let logger = Logger(subsystem: "com.pocketsprint.app", category: "AdMobBanner")
+        private var hasLoadedOnce = false
+        private var retryAttempt = 0
+        private let maxRetries = 3
+
+        func loadInitialIfNeeded(_ bannerView: BannerView) {
+            guard !hasLoadedOnce else { return }
+            hasLoadedOnce = true
+            bannerView.load(Request())
+        }
+
+        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            retryAttempt = 0
+            logger.info("AdMob バナー広告を受信しました。")
+        }
+
+        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            logger.error("AdMob バナー広告の取得に失敗しました: \(error.localizedDescription, privacy: .public)")
+            guard retryAttempt < maxRetries else { return }
+            retryAttempt += 1
+            let delaySeconds = Int(pow(2.0, Double(retryAttempt)))
+            Task { @MainActor [weak bannerView] in
+                try? await Task.sleep(for: .seconds(delaySeconds))
+                guard let bannerView, bannerView.window != nil else { return }
+                bannerView.load(Request())
+            }
+        }
+    }
 }
 #endif
