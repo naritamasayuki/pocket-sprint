@@ -1,10 +1,14 @@
 import Charts
 import MapKit
+import StoreKit
 import SwiftUI
 
 struct AnalysisDetailView: View {
     let run: SprintRun
     @ObservedObject var settings: SprintSettings
+    @Environment(\.requestReview) private var requestReview
+    @AppStorage("pocketsprint_result_view_count") private var resultViewCount = 0
+    @State private var hasRequestedReviewThisAppear = false
 
     private var speedUnitLabel: String {
         settings.useKilometersPerHour ? "km/h" : "m/s"
@@ -37,6 +41,20 @@ struct AnalysisDetailView: View {
                     Image(systemName: "square.and.arrow.up")
                 }
             }
+        }
+        .onAppear {
+            requestReviewIfAppropriate()
+        }
+    }
+
+    private func requestReviewIfAppropriate() {
+        guard !run.isSimulated, !hasRequestedReviewThisAppear else { return }
+        hasRequestedReviewThisAppear = true
+        resultViewCount += 1
+        guard resultViewCount == 2 || resultViewCount == 6 else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
+            requestReview()
         }
     }
 
